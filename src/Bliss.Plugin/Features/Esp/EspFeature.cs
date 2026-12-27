@@ -6,6 +6,8 @@ using Bliss.Menu;
 using Bliss.Render;
 using TMPro;
 using UnityEngine;
+using EFT.InventoryLogic;
+using Bliss.Features.Loot;
 
 namespace Bliss.Features.Esp
 {
@@ -19,7 +21,7 @@ namespace Bliss.Features.Esp
         public enum Show { Pmc = 1, Scav = 2, Boss = 4, Raider = 8, Cultist = 16, Players = 32 }
 
         [Flags]
-        public enum Flag { Name = 1, Level = 2, Side = 4, Health = 8, Armor = 16, Distance = 32, Weapon = 64, Aiming = 128 }
+        public enum Flag { Name = 1, Level = 2, Side = 4, Health = 8, Armor = 16, Distance = 32, Weapon = 64, Aiming = 128, Value = 256 }
 
         public sealed class Config
         {
@@ -56,6 +58,7 @@ namespace Bliss.Features.Esp
             public Color DistanceColor = Hex.Parse("#E6E6E6");
             public Color AimingColor = Hex.Parse("#6F8FFF");
             public Color WeaponColor = Hex.Parse("#EAEAEA");
+            public Color ValueColor = Hex.Parse("#F2C14E");
             public Color BoxColor = Hex.Parse("#FFFFFF");
             public Color SkeletonColor = Hex.Parse("#FFFFFF");
             public Color AimLineColor = Hex.Parse("#F2F2EA");
@@ -363,6 +366,8 @@ namespace Bliss.Features.Esp
             public string Name, Health, Armor, Side, Weapon;
             public int DistanceM = -1;
             public string Distance;
+            public string Value;
+            public float ValueAt = -10f;
         }
 
         private readonly Dictionary<PlayerState, Labels> _labels = new Dictionary<PlayerState, Labels>();
@@ -387,9 +392,29 @@ namespace Bliss.Features.Esp
             }
             int m = Mathf.RoundToInt(s.Distance);
             if (m != l.DistanceM) { l.DistanceM = m; l.Distance = m + "m"; }
+            if (Has(Flag.Value) && Time.time >= l.ValueAt)
+            {
+                l.ValueAt = Time.time + 2f;
+                l.Value = GearValue(s);
+            }
             return l;
         }
+        
+        private static readonly HashSet<Item> _skip = new HashSet<Item>();
 
+        private static string GearValue(PlayerState s)
+        {
+            var eq = s.Player.InventoryController?.Inventory?.Equipment;
+            if (eq == null) return null;
+            _skip.Clear();
+            var secure = eq.GetSlot(EquipmentSlot.SecuredContainer)?.ContainedItem;
+            if (secure != null) foreach (var it in secure.GetAllItems()) _skip.Add(it);
+            float total = 0f;
+            foreach (var it in eq.GetAllItems())
+                if (it != eq && !_skip.Contains(it)) total += Prices.Of(it);
+            return total > 0f ? Prices.Format(total) : null;
+            
+        }
         private bool Pixel => _cfg.PixelFont && Fonts.Get(Weight.Pixel) != null;
         private Weight Font => Pixel ? Weight.Pixel : Fonts.For(TextScope.PlayerInfo, Weight.SemiBold);
 
@@ -419,6 +444,8 @@ namespace Bliss.Features.Esp
             if (Has(Flag.Side) && !string.IsNullOrEmpty(l.Side))
                 y -= Text2D.Draw(l.Side, new Vector2(rx, y), size, s.Kind == PlayerKind.Boss ? _cfg.BossColor : _cfg.SideColor,
                     TextAlignmentOptions.TopLeft, font);
+            if (Has(Flag.Value) && !string.IsNullOrEmpty(l.Value))
+                y -= Text2D.Draw(l.Value, new Vector2(rx, y), size, _cfg.ValueColor, TextAlignmentOptions.TopLeft, font);
 
             if (Has(Flag.Weapon) && !string.IsNullOrEmpty(l.Weapon))
                 Text2D.Draw(l.Weapon, new Vector2(cx, box.y - 2f), size, _cfg.WeaponColor, TextAlignmentOptions.Top, font);
@@ -438,7 +465,7 @@ namespace Bliss.Features.Esp
 
         private static readonly string[] StyleNames = { "Modern", "Classic" };
         private static readonly string[] KindNames = { "PMCs", "Scavs", "Bosses", "Raiders", "Cultists", "Players" };
-        private static readonly string[] FlagNames = { "Name", "Level", "Side", "Health", "Armor", "Distance", "Weapon", "Aiming" };
+        private static readonly string[] FlagNames = { "Name", "Level", "Side", "Health", "Armor", "Distance", "Weapon", "Aiming", "Value" };
 
         public override void DrawMenu(Ui ui)
         {
@@ -492,6 +519,7 @@ namespace Bliss.Features.Esp
                 ui.ColorPicker("Distance", ref _cfg.DistanceColor);
                 ui.ColorPicker("Aiming", ref _cfg.AimingColor);
                 ui.ColorPicker("Weapon", ref _cfg.WeaponColor);
+                ui.ColorPicker("Value", ref _cfg.ValueColor);
                 ui.ColorPicker("Box color", ref _cfg.BoxColor);
                 ui.ColorPicker("Skeleton color", ref _cfg.SkeletonColor);
                 ui.ColorPicker("Aim line color", ref _cfg.AimLineColor);
