@@ -721,11 +721,11 @@ namespace Bliss.Menu
             _popupItems = items;
             float w = anchor.width;
             foreach (var s in items) w = Mathf.Max(w, Width(s, Metrics.SmallSize, Weight.Regular) + 36f);
-            w = Mathf.Min(w, 320f);
+            w = Mathf.Min(w, 480f);
             float h = Mathf.Min(items.Length * Metrics.PopupItemH + 6f, Metrics.PopupMaxH);
             float top = anchor.yMin - 1f;
             if (top - h < 8f) top = anchor.yMax + 1f + h;
-            float x = growRight ? anchor.x : Mathf.Min(anchor.x, anchor.xMax - w);
+            float x = growRight ? anchor.x : Mathf.Max(4f, Mathf.Min(anchor.x, anchor.xMax - w));
             _popupRect = new Rect(x, top - h, w, h);
         }
 
@@ -800,7 +800,7 @@ namespace Bliss.Menu
                         Overlay2D.Check(ScaleAround(box, Mathf.Lerp(0.4f, 1f, pop)), ck, 1.5f);
                     }
                     float slide = 2f * Smooth(ct);
-                    Text2D.Draw(items[i], new Vector2(item.x + 18f + slide, item.center.y), Metrics.SmallSize, tc, TextAlignmentOptions.Left);
+                    Text2D.Draw(Fit(items[i], item.width - 22f - slide, Metrics.SmallSize), new Vector2(item.x + 18f + slide, item.center.y), Metrics.SmallSize, tc, TextAlignmentOptions.Left);
                 }
 
                 if (maxScroll > 0f) Scrollbar(r, contentH, scroll, false);
