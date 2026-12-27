@@ -29,6 +29,7 @@ namespace Bliss.Features.Esp
             public int Kinds = (int)(Show.Pmc | Show.Scav | Show.Boss | Show.Raider | Show.Cultist | Show.Players);
             public float MaxDistance = 500f;
             public float DetailDistance = 150f;
+            public bool ShowInScope;
 
             public BoxStyle Box = BoxStyle.Off;
             public float BoxWidth = 1.2f;
@@ -169,8 +170,7 @@ namespace Bliss.Features.Esp
                 if (_cfg.Arrows) DrawArrow(s, cam);
                 return;
             }
-
-            if (GameCamera.InScopeLens(chestScr)) return;
+            if (!_cfg.ShowInScope && GameCamera.InScopeLens(chestScr)) return;
 
             Project(s);
 
@@ -456,6 +456,8 @@ namespace Bliss.Features.Esp
                 ui.Slider("Render distance", ref _cfg.MaxDistance, 50f, 1500f, 0, "m");
                 ui.Tip("Beyond this, only the labels are drawn");
                 ui.Slider("Detail distance", ref _cfg.DetailDistance, 25f, 500f, 0, "m");
+                ui.Tip("Keep drawing players inside the scope when aiming. Positions are off in magnified scopes");
+                ui.Toggle("Show in scope", ref _cfg.ShowInScope);
                 ui.MultiSelect("Flags", ref _cfg.Flags, FlagNames);
 
                 ui.Separator();
