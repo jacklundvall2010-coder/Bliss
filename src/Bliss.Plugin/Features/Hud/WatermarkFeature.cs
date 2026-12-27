@@ -130,7 +130,7 @@ namespace Bliss.Features.Hud
             if (_first == null || fps != _firstFps || map != _firstMap || !ReferenceEquals(_mode, _firstMode))
             {
                 _firstFps = fps; _firstMap = map; _firstMode = _mode;
-                _first = $"Bliss.vip for SPT | Build date: {_build} | {fps} fps | {map} | {_mode}";
+                _first = $"Bliss.vip by Jack | Build date: {_build} | {fps} fps | {map} | {_mode}";
             }
             return _first;
         }
