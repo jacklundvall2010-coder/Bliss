@@ -30,7 +30,7 @@ namespace Bliss.Features.Esp
             public float MaxDistance = 500f;
             public float DetailDistance = 150f;
             public bool ShowInScope;
-
+            public float ScopeScale = 1f;
             public BoxStyle Box = BoxStyle.Off;
             public float BoxWidth = 1.2f;
             public bool Skeleton;
@@ -130,6 +130,7 @@ namespace Bliss.Features.Esp
             {
                 try { DrawPlayer(s, cam); }
                 catch (Exception ex) { Log.ErrorOnce("esp.player", ex); }
+                finally { GameCamera.UseScope = false; }
             }
         }
 
@@ -170,8 +171,10 @@ namespace Bliss.Features.Esp
                 if (_cfg.Arrows) DrawArrow(s, cam);
                 return;
             }
-            if (!_cfg.ShowInScope && GameCamera.InScopeLens(chestScr)) return;
-
+            bool inLens = GameCamera.InScopeLens(chestScr);
+            if (inLens && !_cfg.ShowInScope) return;
+            GameCamera.ScopeScale = _cfg.ScopeScale;
+            GameCamera.UseScope = inLens;
             Project(s);
 
             float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
@@ -458,6 +461,7 @@ namespace Bliss.Features.Esp
                 ui.Slider("Detail distance", ref _cfg.DetailDistance, 25f, 500f, 0, "m");
                 ui.Tip("Keep drawing players inside the scope when aiming. Positions are off in magnified scopes");
                 ui.Toggle("Show in scope", ref _cfg.ShowInScope);
+                using (ui.Disabled(!_cfg.ShowInScope)) ui.Slider("Scope scale", ref _cfg.ScopeScale, 0.5f, 1.5f, 2, "x");
                 ui.MultiSelect("Flags", ref _cfg.Flags, FlagNames);
 
                 ui.Separator();

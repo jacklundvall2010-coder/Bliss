@@ -58,6 +58,7 @@ namespace Bliss.Render
 
         public static bool WorldToScreen(Vector3 world, out Vector2 screen)
         {
+            if (UseScope) return WorldToScope(world, out screen);
             screen = default;
             var cam = Current;
             if (cam == null) return false;
@@ -91,7 +92,21 @@ namespace Bliss.Render
             float dx = (screen.x - c.x) / r.x, dy = (screen.y - c.y) / r.y;
             return dx * dx + dy * dy < 1f;
         }
+        public static bool UseScope;
+        public static float ScopeScale = 1f;
 
+        public static bool WorldToScope(Vector3 world, out Vector2 screen)
+        {
+            screen = default;
+            var optic = Optic;
+            if (optic == null || !ScopeLens(out var c, out var r)) return false;
+            Vector3 v = optic.WorldToViewportPoint(world);
+            if (v.z <= 0.01f) return false;
+            float dx = (v.x - 0.5f) * 2f * ScopeScale;
+            float dy = (v.y - 0.5f) * 2f * ScopeScale;
+            screen = new Vector2(c.x + dx * r.x, c.y + dy * r.y);
+            return dx * dx + dy * dy < 1f;
+        }
         private static readonly Vector3[] _corners = new Vector3[8];
 
         private static bool ComputeLens(out Vector2 center, out Vector2 radius)
