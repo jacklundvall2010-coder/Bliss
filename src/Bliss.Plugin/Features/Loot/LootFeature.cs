@@ -390,7 +390,7 @@ namespace Bliss.Features.Loot
                 ui.Toggle("Value per slot", ref _cfg.PerSlot);
                 float k = _cfg.MinValue / 1000f;
                 ui.Tip(_cfg.PerSlot ? "Only items worth at least this much per slot" : "Only items worth at least this much");
-                if (ui.Slider("Min value", ref k, 0f, 500f, 0, "k")) _cfg.MinValue = k * 1000f;
+                if (ui.Slider("Min value", ref k, 0f, 1000f, 0, "k")) _cfg.MinValue = k * 1000f;
 
                 ui.Separator();
                 ui.Slider("Max distance", ref _cfg.MaxDistance, 10f, 500f, 0, "m");
