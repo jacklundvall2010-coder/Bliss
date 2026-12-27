@@ -31,15 +31,15 @@ namespace Bliss.Features.Fun
 
         // Catalog
 
-        private struct Entry { public string Name; public string Lower; public string Id; }
-        private static List<Entry> _catalog;
+        internal struct Entry { public string Name; public string Lower; public string Id; }
+        internal static List<Entry> _catalog;
         private string _query = "";
         private string[] _names = new string[0];
         private string[] _ids = new string[0];
         private int _pick;
         private bool _busy;
 
-        private static void BuildCatalog()
+        internal static void BuildCatalog()
         {
             if (_catalog != null) return;
             var list = new List<Entry>();

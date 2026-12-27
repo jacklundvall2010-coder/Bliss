@@ -9,6 +9,8 @@ using EFT.Interactive;
 using EFT.InventoryLogic;
 using TMPro;
 using UnityEngine;
+using System.Linq;
+using Bliss.Features.Fun;
 
 namespace Bliss.Features.Loot
 {
@@ -32,10 +34,17 @@ namespace Bliss.Features.Loot
             public int MaxLabels = 40;
             public int ItemsPerSource = 4;
             public bool ShowMore = true;
+            public List<Watch> Watched = new List<Watch>();
             public Color Color = Hex.Parse("#E6D27A");
             public Color QuestColor = Hex.Parse("#F29BE0");
         }
-
+        public sealed class Watch
+        {
+            public string Id;
+            public string Name;
+            public Color Color = Hex.Parse("#7AE6E6");
+        }
+        
         private static Config _cfg = new Config();
 
         internal static bool LabelsLooseQuestItems => _cfg.Enabled && _cfg.Loose && _cfg.QuestItems;
@@ -53,7 +62,7 @@ namespace Bliss.Features.Loot
 
         private enum Kind { Loose, Corpse, Container }
 
-        private struct Line { public string Text; public float Value; public bool Quest; public Item Item; }
+        private struct Line { public string Text; public float Value; public bool Quest; public bool Watch; public Color WatchColor; public Item Item; }
 
         private sealed class Source
         {
@@ -271,7 +280,8 @@ namespace Bliss.Features.Loot
             s.More = Mathf.Max(0, _found.Count - keep);
         }
 
-        private static readonly Comparison<Line> ByValue = (a, b) => b.Value.CompareTo(a.Value);
+        private static readonly Comparison<Line> ByValue = (a, b) =>
+            a.Watch != b.Watch ? (a.Watch ? -1 : 1) : b.Value.CompareTo(a.Value);
 
         private struct Label { public float Value; public bool PerSlot; public string Text; }
         private readonly Dictionary<Item, Label> _labels = new Dictionary<Item, Label>();
@@ -300,8 +310,14 @@ namespace Bliss.Features.Loot
             }
             float v = Prices.Of(it);
             if (_cfg.PerSlot) v /= Prices.Cells(it);
+            if (FindWatch(it.StringTemplateId, out var wc))
+            {
+                _found.Add(new Line { Item = it, Value = v, Watch = true, WatchColor = wc });
+                return;
+            }
             if (v < _cfg.MinValue) return;
             _found.Add(new Line { Item = it, Value = v });
+            
         }
 
         public override void Draw2D()
@@ -347,7 +363,7 @@ namespace Bliss.Features.Loot
                 {
                     var l = s.Lines[i];
                     string text = i == 0 ? s.First : l.Text;
-                    y -= Text2D.Draw(text, new Vector2(pos.x, y), size, l.Quest ? _cfg.QuestColor : _cfg.Color, TextAlignmentOptions.Top, f);
+                    y -= Text2D.Draw(text, new Vector2(pos.x, y), size, l.Quest ? _cfg.QuestColor : l.Watch ? l.WatchColor : _cfg.Color, TextAlignmentOptions.Top, f);
                 }
                 if (s.More > 0 && _cfg.ShowMore)
                 {
@@ -371,6 +387,42 @@ namespace Bliss.Features.Loot
             return s.Obj.transform.position + Vector3.up * 0.15f;
         }
 
+        private string _query = "";
+        private string[] _names = new string[0];
+        private string[] _ids = new string[0];
+        private int _pick;
+
+        private static bool FindWatch(string tpl, out Color color)
+        {
+            foreach (var w in _cfg.Watched)
+                if (w.Id == tpl) { color = w.Color; return true; }
+            color = default;
+            return false;
+        }
+
+        private void Search()
+        {
+            FunFeature.BuildCatalog();
+            var cat = FunFeature._catalog;
+            if (cat == null) { MenuSystem.Toast("Item list not ready yet"); return; }
+            string q = (_query ?? "").Trim().ToLowerInvariant();
+            var hits = cat.Where(e => e.Lower.Contains(q)).Take(60).ToList();
+            _names = hits.Select(e => e.Name).ToArray();
+            _ids = hits.Select(e => e.Id).ToArray();
+            _pick = 0;
+            if (hits.Count == 0) MenuSystem.Toast("No items match \"" + _query.Trim() + "\"");
+        }
+
+        private void AddWatch()
+        {
+            if (_pick < 0 || _pick >= _ids.Length) return;
+            string id = _ids[_pick];
+            foreach (var w in _cfg.Watched)
+                if (w.Id == id) { MenuSystem.Toast("Already on the list"); return; }
+            _cfg.Watched.Add(new Watch { Id = id, Name = _names[_pick] });
+            MenuSystem.MarkDirty();
+            MenuSystem.Toast("Added " + _names[_pick]);
+        }
         public override void DrawMenu(Ui ui)
         {
             ui.Tip("Valuable items around you with value and distance");
@@ -402,6 +454,20 @@ namespace Bliss.Features.Loot
                 ui.Toggle("Show \"+N more\"", ref _cfg.ShowMore);
                 ui.ColorPicker("Color", ref _cfg.Color);
                 using (ui.Disabled(!_cfg.QuestItems)) ui.ColorPicker("Quest color", ref _cfg.QuestColor);
+                ui.Separator();
+                ui.Tip("Always show these items, whatever their value. Type a name and press Enter");
+                if (ui.TextField("Watch item", ref _query, 40)) Search();
+                if (_names.Length > 0)
+                {
+                    ui.Dropdown("Found", ref _pick, _names);
+                    if (ui.Button("Add to watch list")) AddWatch();
+                }
+                for (int i = 0; i < _cfg.Watched.Count; i++)
+                {
+                    var w = _cfg.Watched[i];
+                    ui.ColorPicker(w.Name, ref w.Color);
+                    if (ui.Button("Remove " + w.Name)) { _cfg.Watched.RemoveAt(i); MenuSystem.MarkDirty(); break; }
+                }
             }
         }
     }
