@@ -38,6 +38,7 @@ namespace Bliss.Features.Esp
             public bool Master;
             public KeyCode ToggleKey = KeyCode.None;
             public float MaxDistance = 300f;
+            public int Kinds = (int)(EspFeature.Show.Pmc | EspFeature.Show.Scav | EspFeature.Show.Boss | EspFeature.Show.Raider | EspFeature.Show.Cultist | EspFeature.Show.Players);
             public Group Self = new Group { Enabled = true, Color = Hex.Parse("#E6CCF5"), ThroughWalls = false };
             public Group Enemies = new Group { Enabled = true, Color = Hex.Parse("#7FD3E0"), Hidden = Hex.Parse("#E7A6C8") };
             public Group Corpses = new Group { Enabled = false, Color = Hex.Parse("#C8C8C8"), Hidden = Hex.Parse("#8C8C8C") };
@@ -178,7 +179,7 @@ namespace Bliss.Features.Esp
             if (GameState.Local != null) Touch(GameState.Local, 0);
             if (_cfg.Enemies.Enabled && GameState.CombatAllowed)
                 foreach (var s in GameState.Players)
-                    if (s.Player != null && s.Distance <= _cfg.MaxDistance) Touch(s.Player, 1);
+                    if (s.Player != null && s.Distance <= _cfg.MaxDistance && Wanted(s.Kind)) Touch(s.Player, 1);
             if (_cfg.Corpses.Enabled)
             {
                 if (Time.unscaledTime >= _nextCorpses) { _nextCorpses = Time.unscaledTime + 1f; FindCorpses(); }
@@ -197,7 +198,22 @@ namespace Bliss.Features.Esp
             ScreenPasses.Main.Set(ScreenPasses.Chams, _onMain);
             ScreenPasses.Scope.Set(ScreenPasses.Chams, _onScope);
         }
+        private static readonly string[] KindNames = { "PMCs", "Scavs", "Bosses", "Raiders", "Cultists", "Players" };
 
+        private bool Wanted(PlayerKind k)
+        {
+            EspFeature.Show bit;
+            switch (k)
+            {
+                case PlayerKind.Pmc: bit = EspFeature.Show.Pmc; break;
+                case PlayerKind.Scav: bit = EspFeature.Show.Scav; break;
+                case PlayerKind.Boss: case PlayerKind.Follower: bit = EspFeature.Show.Boss; break;
+                case PlayerKind.Raider: bit = EspFeature.Show.Raider; break;
+                case PlayerKind.Cultist: bit = EspFeature.Show.Cultist; break;
+                default: bit = EspFeature.Show.Players; break;
+            }
+            return (_cfg.Kinds & (int)bit) != 0;
+        }
         private bool _selfOn;
 
         private struct Draw { public Renderer R; public Material[] Mats; public bool[] Clear; }
@@ -658,6 +674,7 @@ namespace Bliss.Features.Esp
                 ui.Toggle("Player chams", ref _cfg.Enemies.Enabled);
                 using (ui.Disabled(!_cfg.Enemies.Enabled))
                 {
+                    ui.MultiSelect("Show on", ref _cfg.Kinds, KindNames);
                     int s = (int)_cfg.Enemies.Style;
                     ui.Tip(StyleTip);
                     if (ui.Dropdown("Player style", ref s, StyleNames)) _cfg.Enemies.Style = (Style)s;
